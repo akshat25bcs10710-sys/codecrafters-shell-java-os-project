@@ -36,6 +36,18 @@ public class Main {
                 System.out.println(result);
                 continue;
             }
+            if (command.equals("type")) {
+                java.util.Set<String> builtins = java.util.Set.of("exit", "echo", "type");
+                for (int i = 1; i < parts.length; i++) {
+                    String target = parts[i];
+                    if (builtins.contains(target)) {
+                        System.out.println(target + " is a shell builtin");
+                    } else {
+                        System.out.println(target + ": not found");
+                    }
+                }
+                continue;
+            }
             System.out.println(command + ": command not found");
         }
     }
