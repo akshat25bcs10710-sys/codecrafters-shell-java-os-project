@@ -47,7 +47,7 @@ public class Main {
             if (command.equals("echo")) {
                 String result = String.join(" ", java.util.Arrays.copyOfRange(parts, 1, parts.length));
                 prepareStderrRedirection(redirection.stderrFile());
-                printLine(result, redirection.stdoutFile());
+                printLine(result, redirection.stdoutFile(), redirection.appendStdout());
                 continue;
             }
             if (command.equals("type")) {
@@ -67,12 +67,12 @@ public class Main {
                         }
                     }
                 }
-                printLines(outputLines, redirection.stdoutFile());
+                printLines(outputLines, redirection.stdoutFile(), redirection.appendStdout());
                 continue;
             }
             if (command.equals("pwd")) {
                 prepareStderrRedirection(redirection.stderrFile());
-                printLine(currentDirectory, redirection.stdoutFile());
+                printLine(currentDirectory, redirection.stdoutFile(), redirection.appendStdout());
                 continue;
             }
             if (command.equals("cd")) {
@@ -111,7 +111,12 @@ public class Main {
                         pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                     }
                     if (redirection.stdoutFile() != null) {
-                        pb.redirectOutput(new File(redirection.stdoutFile()));
+                        File stdoutFile = new File(redirection.stdoutFile());
+                        if (redirection.appendStdout()) {
+                            pb.redirectOutput(ProcessBuilder.Redirect.appendTo(stdoutFile));
+                        } else {
+                            pb.redirectOutput(stdoutFile);
+                        }
                     } else {
                         pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                     }
@@ -126,16 +131,22 @@ public class Main {
         }
     }
 
-    private record Redirection(List<String> args, String stdoutFile, String stderrFile) {}
+    private record Redirection(List<String> args, String stdoutFile, boolean appendStdout, String stderrFile) {}
 
     private static Redirection extractRedirection(List<String> parsedArgs) {
         List<String> args = new ArrayList<>();
         String stdoutFile = null;
+        boolean appendStdout = false;
         String stderrFile = null;
         for (int i = 0; i < parsedArgs.size(); i++) {
             String arg = parsedArgs.get(i);
             if ((arg.equals(">") || arg.equals("1>")) && i + 1 < parsedArgs.size()) {
                 stdoutFile = parsedArgs.get(i + 1);
+                appendStdout = false;
+                i++;
+            } else if ((arg.equals(">>") || arg.equals("1>>")) && i + 1 < parsedArgs.size()) {
+                stdoutFile = parsedArgs.get(i + 1);
+                appendStdout = true;
                 i++;
             } else if (arg.equals("2>") && i + 1 < parsedArgs.size()) {
                 stderrFile = parsedArgs.get(i + 1);
@@ -144,21 +155,21 @@ public class Main {
                 args.add(arg);
             }
         }
-        return new Redirection(args, stdoutFile, stderrFile);
+        return new Redirection(args, stdoutFile, appendStdout, stderrFile);
     }
 
-    private static void printLine(String line, String stdoutFile) throws Exception {
-        printLines(List.of(line), stdoutFile);
+    private static void printLine(String line, String stdoutFile, boolean append) throws Exception {
+        printLines(List.of(line), stdoutFile, append);
     }
 
-    private static void printLines(List<String> lines, String stdoutFile) throws Exception {
+    private static void printLines(List<String> lines, String stdoutFile, boolean append) throws Exception {
         if (stdoutFile == null) {
             for (String line : lines) {
                 System.out.println(line);
             }
             return;
         }
-        try (PrintStream out = new PrintStream(new FileOutputStream(stdoutFile, false))) {
+        try (PrintStream out = new PrintStream(new FileOutputStream(stdoutFile, append))) {
             for (String line : lines) {
                 out.println(line);
             }
