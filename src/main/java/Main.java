@@ -52,7 +52,7 @@ public class Main {
             }
             if (command.equals("type")) {
                 prepareStderrRedirection(redirection.stderrFile(), redirection.appendStderr());
-                Set<String> builtins = Set.of("exit", "echo", "type", "pwd", "cd");
+                Set<String> builtins = Set.of("exit", "echo", "type", "pwd", "cd", "jobs");
                 List<String> outputLines = new ArrayList<>();
                 for (int i = 1; i < parts.length; i++) {
                     String target = parts[i];
@@ -73,6 +73,13 @@ public class Main {
             if (command.equals("pwd")) {
                 prepareStderrRedirection(redirection.stderrFile(), redirection.appendStderr());
                 printLine(currentDirectory, redirection.stdoutFile(), redirection.appendStdout());
+                continue;
+            }
+            if (command.equals("jobs")) {
+                prepareStderrRedirection(redirection.stderrFile(), redirection.appendStderr());
+                if (redirection.stdoutFile() != null) {
+                    printLines(List.of(), redirection.stdoutFile(), redirection.appendStdout());
+                }
                 continue;
             }
             if (command.equals("cd")) {
