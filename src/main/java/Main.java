@@ -21,12 +21,12 @@ public class Main {
             if (input.isEmpty()) {
                 continue;
             }
-            // Split by whitespace to get the command name and arguments
-            String[] parts = input.trim().split("\\s+");
-            String command = parts[0];
-            if (command.isEmpty()) {
+            List<String> parsedArgs = parseArguments(input);
+            if (parsedArgs.isEmpty()) {
                 continue;
             }
+            String[] parts = parsedArgs.toArray(new String[0]);
+            String command = parts[0];
             if (command.equals("exit")) {
                 int exitCode = 0;
                 if (parts.length > 1) {
@@ -133,5 +133,44 @@ public class Main {
             path = Paths.get(currentDirectory).resolve(path);
         }
         return path.normalize();
+    }
+
+    private static List<String> parseArguments(String input) {
+        List<String> args = new ArrayList<>();
+        StringBuilder currentArg = new StringBuilder();
+        boolean inSingleQuotes = false;
+        boolean hasToken = false;
+        
+        int i = 0;
+        while (i < input.length()) {
+            char c = input.charAt(i);
+            if (inSingleQuotes) {
+                if (c == '\'') {
+                    inSingleQuotes = false;
+                    hasToken = true;
+                } else {
+                    currentArg.append(c);
+                }
+            } else {
+                if (c == '\'') {
+                    inSingleQuotes = true;
+                    hasToken = true;
+                } else if (Character.isWhitespace(c)) {
+                    if (hasToken) {
+                        args.add(currentArg.toString());
+                        currentArg.setLength(0);
+                        hasToken = false;
+                    }
+                } else {
+                    currentArg.append(c);
+                    hasToken = true;
+                }
+            }
+            i++;
+        }
+        if (hasToken) {
+            args.add(currentArg.toString());
+        }
+        return args;
     }
 }
