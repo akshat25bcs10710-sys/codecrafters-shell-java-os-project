@@ -2,6 +2,8 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Scanner;
 import java.util.Set;
 
@@ -55,6 +57,28 @@ public class Main {
                             System.out.println(target + ": not found");
                         }
                     }
+                }
+                continue;
+            }
+            String execPath = getExecutablePath(command);
+            if (execPath != null) {
+                try {
+                    List<String> pbArgs = new ArrayList<>();
+                    pbArgs.add("sh");
+                    pbArgs.add("-c");
+                    pbArgs.add("argv0=\"$1\"; shift; exec -a \"$argv0\" \"$@\"");
+                    pbArgs.add("sh");
+                    pbArgs.add(command);
+                    pbArgs.add(execPath);
+                    for (int i = 1; i < parts.length; i++) {
+                        pbArgs.add(parts[i]);
+                    }
+                    ProcessBuilder pb = new ProcessBuilder(pbArgs);
+                    pb.inheritIO();
+                    Process process = pb.start();
+                    process.waitFor();
+                } catch (Exception e) {
+                    System.out.println(command + ": command not found");
                 }
                 continue;
             }
