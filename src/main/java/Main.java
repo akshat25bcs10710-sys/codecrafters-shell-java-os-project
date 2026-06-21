@@ -44,7 +44,7 @@ public class Main {
                 continue;
             }
             if (command.equals("type")) {
-                Set<String> builtins = Set.of("exit", "echo", "type");
+                Set<String> builtins = Set.of("exit", "echo", "type", "pwd");
                 for (int i = 1; i < parts.length; i++) {
                     String target = parts[i];
                     if (builtins.contains(target)) {
@@ -58,6 +58,10 @@ public class Main {
                         }
                     }
                 }
+                continue;
+            }
+            if (command.equals("pwd")) {
+                System.out.println(System.getProperty("user.dir"));
                 continue;
             }
             String execPath = getExecutablePath(command);
