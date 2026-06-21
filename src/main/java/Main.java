@@ -1,4 +1,9 @@
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Scanner;
+import java.util.Set;
 
 public class Main {
     public static void main(String[] args) throws Exception {
@@ -37,18 +42,45 @@ public class Main {
                 continue;
             }
             if (command.equals("type")) {
-                java.util.Set<String> builtins = java.util.Set.of("exit", "echo", "type");
+                Set<String> builtins = Set.of("exit", "echo", "type");
                 for (int i = 1; i < parts.length; i++) {
                     String target = parts[i];
                     if (builtins.contains(target)) {
                         System.out.println(target + " is a shell builtin");
                     } else {
-                        System.out.println(target + ": not found");
+                        String execPath = getExecutablePath(target);
+                        if (execPath != null) {
+                            System.out.println(target + " is " + execPath);
+                        } else {
+                            System.out.println(target + ": not found");
+                        }
                     }
                 }
                 continue;
             }
             System.out.println(command + ": command not found");
         }
+    }
+
+    private static String getExecutablePath(String command) {
+        String pathEnv = System.getenv("PATH");
+        if (pathEnv == null || pathEnv.isEmpty()) {
+            return null;
+        }
+        String[] dirs = pathEnv.split(File.pathSeparator);
+        for (String dir : dirs) {
+            if (dir.isEmpty()) {
+                continue;
+            }
+            try {
+                Path path = Paths.get(dir, command);
+                if (Files.isRegularFile(path) && Files.isExecutable(path)) {
+                    return path.toString();
+                }
+            } catch (Exception e) {
+                // ignore
+            }
+        }
+        return null;
     }
 }
