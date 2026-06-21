@@ -166,6 +166,14 @@ public class Main {
                 } else if (c == '"') {
                     inDoubleQuotes = true;
                     hasToken = true;
+                } else if (c == '\\') {
+                    if (i + 1 < input.length()) {
+                        currentArg.append(input.charAt(i + 1));
+                        i++;
+                    } else {
+                        currentArg.append(c);
+                    }
+                    hasToken = true;
                 } else if (Character.isWhitespace(c)) {
                     if (hasToken) {
                         args.add(currentArg.toString());
