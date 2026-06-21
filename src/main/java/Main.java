@@ -46,10 +46,12 @@ public class Main {
             }
             if (command.equals("echo")) {
                 String result = String.join(" ", java.util.Arrays.copyOfRange(parts, 1, parts.length));
+                prepareStderrRedirection(redirection.stderrFile());
                 printLine(result, redirection.stdoutFile());
                 continue;
             }
             if (command.equals("type")) {
+                prepareStderrRedirection(redirection.stderrFile());
                 Set<String> builtins = Set.of("exit", "echo", "type", "pwd", "cd");
                 List<String> outputLines = new ArrayList<>();
                 for (int i = 1; i < parts.length; i++) {
@@ -69,6 +71,7 @@ public class Main {
                 continue;
             }
             if (command.equals("pwd")) {
+                prepareStderrRedirection(redirection.stderrFile());
                 printLine(currentDirectory, redirection.stdoutFile());
                 continue;
             }
@@ -79,10 +82,10 @@ public class Main {
                     targetPath = System.getenv("HOME");
                 }
                 Path target = resolvePath(targetPath, currentDirectory);
-                if (Files.isDirectory(target)) {
-                    currentDirectory = target.toString();
-                } else {
-                    System.out.println("cd: " + pathArg + ": No such file or directory");
+                    if (Files.isDirectory(target)) {
+                        currentDirectory = target.toString();
+                    } else {
+                    printErrorLine("cd: " + pathArg + ": No such file or directory", redirection.stderrFile());
                 }
                 continue;
             }
@@ -102,7 +105,11 @@ public class Main {
                     ProcessBuilder pb = new ProcessBuilder(pbArgs);
                     pb.directory(new File(currentDirectory));
                     pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
-                    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    if (redirection.stderrFile() != null) {
+                        pb.redirectError(new File(redirection.stderrFile()));
+                    } else {
+                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    }
                     if (redirection.stdoutFile() != null) {
                         pb.redirectOutput(new File(redirection.stdoutFile()));
                     } else {
@@ -111,29 +118,33 @@ public class Main {
                     Process process = pb.start();
                     process.waitFor();
                 } catch (Exception e) {
-                    System.out.println(command + ": command not found");
+                    printErrorLine(command + ": command not found", redirection.stderrFile());
                 }
                 continue;
             }
-            System.out.println(command + ": command not found");
+            printErrorLine(command + ": command not found", redirection.stderrFile());
         }
     }
 
-    private record Redirection(List<String> args, String stdoutFile) {}
+    private record Redirection(List<String> args, String stdoutFile, String stderrFile) {}
 
     private static Redirection extractRedirection(List<String> parsedArgs) {
         List<String> args = new ArrayList<>();
         String stdoutFile = null;
+        String stderrFile = null;
         for (int i = 0; i < parsedArgs.size(); i++) {
             String arg = parsedArgs.get(i);
             if ((arg.equals(">") || arg.equals("1>")) && i + 1 < parsedArgs.size()) {
                 stdoutFile = parsedArgs.get(i + 1);
                 i++;
+            } else if (arg.equals("2>") && i + 1 < parsedArgs.size()) {
+                stderrFile = parsedArgs.get(i + 1);
+                i++;
             } else {
                 args.add(arg);
             }
         }
-        return new Redirection(args, stdoutFile);
+        return new Redirection(args, stdoutFile, stderrFile);
     }
 
     private static void printLine(String line, String stdoutFile) throws Exception {
@@ -151,6 +162,24 @@ public class Main {
             for (String line : lines) {
                 out.println(line);
             }
+        }
+    }
+
+    private static void prepareStderrRedirection(String stderrFile) throws Exception {
+        if (stderrFile != null) {
+            try (PrintStream ignored = new PrintStream(new FileOutputStream(stderrFile, false))) {
+                // Create or truncate the target, matching shell redirection behavior.
+            }
+        }
+    }
+
+    private static void printErrorLine(String line, String stderrFile) throws Exception {
+        if (stderrFile == null) {
+            System.out.println(line);
+            return;
+        }
+        try (PrintStream err = new PrintStream(new FileOutputStream(stderrFile, false))) {
+            err.println(line);
         }
     }
 
