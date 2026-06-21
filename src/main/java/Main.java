@@ -1,4 +1,6 @@
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -25,7 +27,11 @@ public class Main {
             if (parsedArgs.isEmpty()) {
                 continue;
             }
-            String[] parts = parsedArgs.toArray(new String[0]);
+            Redirection redirection = extractRedirection(parsedArgs);
+            String[] parts = redirection.args().toArray(new String[0]);
+            if (parts.length == 0) {
+                continue;
+            }
             String command = parts[0];
             if (command.equals("exit")) {
                 int exitCode = 0;
@@ -40,28 +46,30 @@ public class Main {
             }
             if (command.equals("echo")) {
                 String result = String.join(" ", java.util.Arrays.copyOfRange(parts, 1, parts.length));
-                System.out.println(result);
+                printLine(result, redirection.stdoutFile());
                 continue;
             }
             if (command.equals("type")) {
                 Set<String> builtins = Set.of("exit", "echo", "type", "pwd", "cd");
+                List<String> outputLines = new ArrayList<>();
                 for (int i = 1; i < parts.length; i++) {
                     String target = parts[i];
                     if (builtins.contains(target)) {
-                        System.out.println(target + " is a shell builtin");
+                        outputLines.add(target + " is a shell builtin");
                     } else {
                         String execPath = getExecutablePath(target);
                         if (execPath != null) {
-                            System.out.println(target + " is " + execPath);
+                            outputLines.add(target + " is " + execPath);
                         } else {
-                            System.out.println(target + ": not found");
+                            outputLines.add(target + ": not found");
                         }
                     }
                 }
+                printLines(outputLines, redirection.stdoutFile());
                 continue;
             }
             if (command.equals("pwd")) {
-                System.out.println(currentDirectory);
+                printLine(currentDirectory, redirection.stdoutFile());
                 continue;
             }
             if (command.equals("cd")) {
@@ -93,7 +101,13 @@ public class Main {
                     }
                     ProcessBuilder pb = new ProcessBuilder(pbArgs);
                     pb.directory(new File(currentDirectory));
-                    pb.inheritIO();
+                    pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    if (redirection.stdoutFile() != null) {
+                        pb.redirectOutput(new File(redirection.stdoutFile()));
+                    } else {
+                        pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                    }
                     Process process = pb.start();
                     process.waitFor();
                 } catch (Exception e) {
@@ -102,6 +116,41 @@ public class Main {
                 continue;
             }
             System.out.println(command + ": command not found");
+        }
+    }
+
+    private record Redirection(List<String> args, String stdoutFile) {}
+
+    private static Redirection extractRedirection(List<String> parsedArgs) {
+        List<String> args = new ArrayList<>();
+        String stdoutFile = null;
+        for (int i = 0; i < parsedArgs.size(); i++) {
+            String arg = parsedArgs.get(i);
+            if ((arg.equals(">") || arg.equals("1>")) && i + 1 < parsedArgs.size()) {
+                stdoutFile = parsedArgs.get(i + 1);
+                i++;
+            } else {
+                args.add(arg);
+            }
+        }
+        return new Redirection(args, stdoutFile);
+    }
+
+    private static void printLine(String line, String stdoutFile) throws Exception {
+        printLines(List.of(line), stdoutFile);
+    }
+
+    private static void printLines(List<String> lines, String stdoutFile) throws Exception {
+        if (stdoutFile == null) {
+            for (String line : lines) {
+                System.out.println(line);
+            }
+            return;
+        }
+        try (PrintStream out = new PrintStream(new FileOutputStream(stdoutFile, false))) {
+            for (String line : lines) {
+                out.println(line);
+            }
         }
     }
 
