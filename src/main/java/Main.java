@@ -9,7 +9,7 @@ import java.util.Set;
 
 public class Main {
     public static void main(String[] args) throws Exception {
-        // Uncomment this block to pass the first stage
+        String currentDirectory = System.getProperty("user.dir");
         Scanner scanner = new Scanner(System.in);
         while (true) {
             System.out.print("$ ");
@@ -44,7 +44,7 @@ public class Main {
                 continue;
             }
             if (command.equals("type")) {
-                Set<String> builtins = Set.of("exit", "echo", "type", "pwd");
+                Set<String> builtins = Set.of("exit", "echo", "type", "pwd", "cd");
                 for (int i = 1; i < parts.length; i++) {
                     String target = parts[i];
                     if (builtins.contains(target)) {
@@ -61,7 +61,21 @@ public class Main {
                 continue;
             }
             if (command.equals("pwd")) {
-                System.out.println(System.getProperty("user.dir"));
+                System.out.println(currentDirectory);
+                continue;
+            }
+            if (command.equals("cd")) {
+                String pathArg = parts.length > 1 ? parts[1] : "~";
+                String targetPath = pathArg;
+                if (targetPath.equals("~")) {
+                    targetPath = System.getenv("HOME");
+                }
+                Path target = resolvePath(targetPath, currentDirectory);
+                if (Files.isDirectory(target)) {
+                    currentDirectory = target.toString();
+                } else {
+                    System.out.println("cd: " + pathArg + ": No such file or directory");
+                }
                 continue;
             }
             String execPath = getExecutablePath(command);
@@ -78,6 +92,7 @@ public class Main {
                         pbArgs.add(parts[i]);
                     }
                     ProcessBuilder pb = new ProcessBuilder(pbArgs);
+                    pb.directory(new File(currentDirectory));
                     pb.inheritIO();
                     Process process = pb.start();
                     process.waitFor();
@@ -110,5 +125,13 @@ public class Main {
             }
         }
         return null;
+    }
+
+    private static Path resolvePath(String targetPath, String currentDirectory) {
+        Path path = Paths.get(targetPath);
+        if (!path.isAbsolute()) {
+            path = Paths.get(currentDirectory).resolve(path);
+        }
+        return path.normalize();
     }
 }
