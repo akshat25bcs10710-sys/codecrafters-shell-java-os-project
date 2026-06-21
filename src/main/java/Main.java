@@ -139,6 +139,7 @@ public class Main {
         List<String> args = new ArrayList<>();
         StringBuilder currentArg = new StringBuilder();
         boolean inSingleQuotes = false;
+        boolean inDoubleQuotes = false;
         boolean hasToken = false;
         
         int i = 0;
@@ -151,9 +152,19 @@ public class Main {
                 } else {
                     currentArg.append(c);
                 }
+            } else if (inDoubleQuotes) {
+                if (c == '"') {
+                    inDoubleQuotes = false;
+                    hasToken = true;
+                } else {
+                    currentArg.append(c);
+                }
             } else {
                 if (c == '\'') {
                     inSingleQuotes = true;
+                    hasToken = true;
+                } else if (c == '"') {
+                    inDoubleQuotes = true;
                     hasToken = true;
                 } else if (Character.isWhitespace(c)) {
                     if (hasToken) {
