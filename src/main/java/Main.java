@@ -31,6 +31,11 @@ public class Main {
                 }
                 System.exit(exitCode);
             }
+            if (command.equals("echo")) {
+                String result = String.join(" ", java.util.Arrays.copyOfRange(parts, 1, parts.length));
+                System.out.println(result);
+                continue;
+            }
             System.out.println(command + ": command not found");
         }
     }
