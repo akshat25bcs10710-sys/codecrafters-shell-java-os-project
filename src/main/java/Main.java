@@ -156,6 +156,13 @@ public class Main {
                 if (c == '"') {
                     inDoubleQuotes = false;
                     hasToken = true;
+                } else if (c == '\\') {
+                    if (i + 1 < input.length() && isEscapableInDoubleQuotes(input.charAt(i + 1))) {
+                        currentArg.append(input.charAt(i + 1));
+                        i++;
+                    } else {
+                        currentArg.append(c);
+                    }
                 } else {
                     currentArg.append(c);
                 }
@@ -191,5 +198,9 @@ public class Main {
             args.add(currentArg.toString());
         }
         return args;
+    }
+
+    private static boolean isEscapableInDoubleQuotes(char c) {
+        return c == '$' || c == '`' || c == '"' || c == '\\' || c == '\n';
     }
 }
